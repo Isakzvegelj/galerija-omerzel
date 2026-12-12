@@ -23,6 +23,11 @@ export function TranslationProvider({ children }: TranslationProviderProps) {
   // Load saved language preference on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      if (/^\/international\/?$/.test(window.location.pathname)) {
+        setLanguageState('sl')
+        try { localStorage.setItem(languageStorageKey, 'sl') } catch {}
+        return
+      }
       const savedLanguage = localStorage.getItem(languageStorageKey)
       if (savedLanguage === 'en' || savedLanguage === 'sl') {
         setLanguageState(savedLanguage)
@@ -38,6 +43,9 @@ export function TranslationProvider({ children }: TranslationProviderProps) {
     setLanguageState(lang)
     if (typeof window !== 'undefined') {
       localStorage.setItem(languageStorageKey, lang)
+      if (lang === 'en' && window.location.pathname.startsWith('/international')) {
+        window.location.assign('/')
+      }
     }
   }
 

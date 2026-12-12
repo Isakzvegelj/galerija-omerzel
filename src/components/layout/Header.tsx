@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { Menu, X, Globe } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useTranslation } from '@/lib/TranslationContext'
@@ -11,7 +10,7 @@ export function Header() {
   const { language, setLanguage, t } = useTranslation()
 
   const navigation = [
-    { name: t('home'), href: '/' },
+    { name: t('home'), href: language === 'sl' ? '/international/' : '/' },
     { name: t('gallery'), href: '/gallery' },
     { name: t('about'), href: '/about' },
     { name: t('contact'), href: '/contact' },
@@ -27,22 +26,22 @@ export function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <div className="flex items-center">
-            <Link href="/" className="flex min-w-0 items-center gap-2">
+            <a href={language === 'sl' ? '/international/' : '/'} className="flex min-w-0 items-center gap-2">
               <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold-400 text-[9px] font-semibold leading-none tracking-[-0.08em] text-gold-400 sm:h-8 sm:w-8 sm:text-[11px]">GO</span>
               <span className="whitespace-nowrap text-base font-bold text-gold-400 sm:text-xl">Galerija Omerzel</span>
-            </Link>
+            </a>
           </div>
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex md:items-center md:space-x-8">
             {navigation.map((item) => (
-              <Link
+              <a
                 key={item.name}
                 href={item.href}
                 className="hover-nav text-navy-100 hover:text-gold-400 px-3 py-2 text-sm font-medium transition-colors"
               >
                 {item.name}
-              </Link>
+              </a>
             ))}
 
             {/* Language Switcher & Theme Toggle */}
@@ -100,14 +99,14 @@ export function Header() {
         >
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 max-h-[calc(100vh-4rem)] overflow-y-auto">
             {navigation.map((item) => (
-              <Link
+              <a
                 key={item.name}
                 href={item.href}
                 className="block px-3 py-2 text-navy-100 hover:text-gold-400 text-base font-medium"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {item.name}
-              </Link>
+              </a>
             ))}
             {/* Mobile language switcher */}
             <div className="px-3 py-2 border-t border-gold-600">
