@@ -35,7 +35,7 @@ function ico(name){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="
 function link(url,label,cls=''){if(url.startsWith(live)&&url!==live&&['cta','under','inline'].includes(cls)) return heroLink(url,label,cls);return '<a target="_blank" rel="noopener noreferrer" href="'+url+'" class="'+cls+'">'+label+'</a>'}
 const el=(tag,cls,contents)=>'<'+tag+' class="'+cls+'">'+contents+'</'+tag+'>';
 const div=(cls,c)=>el('div',cls,c), pic=(src,alt,cls='')=>'<img src="'+urlFor(src)+'" alt="'+alt+'" class="'+cls+'">';
-const label=s=>el('p','eyebrow',s), title=s=>el('h1','title',s), body=s=>el('p','body',s);
+const label=s=>el('p','eyebrow',s), title=s=>el('h2','title',s), body=s=>el('p','body',s);
 const cta=(href,txt)=>link(href,txt+ico('arrow'),'cta');
 function masthead(brand,nav){return el('header','mast',div('brand',brand)+el('nav','',nav.map(([text,href])=>link(href,text)).join('')))}
 function controls(len){return div('arrows','<button data-dir="-1" aria-label="Previous view">'+ico('left')+'</button><span><b data-index>01</b> / '+num(len)+'</span><button data-dir="1" aria-label="Next view">'+ico('arrow')+'</button>')}
@@ -147,6 +147,23 @@ function bottom(){
  return div('wrap footer',div('footerTop',local('top',siteName,'sig')+local('top','Back to top '+ico('up'),'line'))+div('sitemap',`<nav>${menus()}</nav>`+el('nav','',extra.map(([a,t])=>`<a href="${a}">${t}</a>`).join('')))+div('fine',`<span>© 2026 ${siteName}</span><a href="/design26/credits.html">Font licences</a>`))
 }
 const saved=new Set();let artFilter=0,visible=[],serial=0;
+const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+const seenWorks=new Set();
+let reveals;
+
+function watchReveals(){
+ if(!('IntersectionObserver' in window))return;
+ // Add animations only on entry. Content is visible even if observation fails.
+ reveals=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(!isIntersecting||!target.isConnected)continue;
+   reveals.unobserve(target);
+   if(target.matches('.artcard'))seenWorks.add(target.firstElementChild.dataset.at);
+   if(motion.matches)target.classList.add('revealed');
+  }
+ },{rootMargin:'0px 0px 16px'});
+ all('#featured .wall, #content .intro, #about .unframed, #visit .detailList').forEach(el=>reveals.observe(el));
+}
 function artPhoto(i,j=0,full=false){
  const [,t,,photos]=art[i],[src,w,h,box]=photos[j],id='piece'+(++serial),[x,y,width,height]=box.split(' ');
  return `<svg class="artImage fade" role="img" aria-label="${t}" viewBox="${full?'0 0 '+w+' '+h:box}"><defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs><image href="${urlFor(src)}" width="${w}" height="${h}" ${full?'':'clip-path="url(#'+id+')"'} /></svg>`
@@ -156,9 +173,15 @@ function showCollection(){
  visible=art.map((v,i)=>i).filter(i=>(!artFilter||(artFilter===3?saved.has(i):art[i][0][3]===(artFilter===1?'P':'S')))&&art[i].slice(0,3).join(' ').toLowerCase().includes(term));
  $('#match').textContent=visible.length+(visible.length===1?' work':' works');
  $('#medium button:last-child').textContent='Saved ('+saved.size+')';
- $('#catalogue').innerHTML=visible.map(i=>{
+ const catalogue=$('#catalogue');
+ if(reveals)for(const card of catalogue.children)reveals.unobserve(card);
+ catalogue.innerHTML=visible.map(i=>{
  const [ref,t]=art[i];return `<article class="artcard"><button data-act="art" data-at="${i}"><span class="artShell">${artPhoto(i)}</span><span class="kicker">${ref}</span><span class="artTitle">${t}</span></button>${action('save','','bookmark','save','aria-label="Save '+ref+'" data-at="'+i+'" aria-pressed="'+saved.has(i)+'"')}</article>`
  }).join('')||div('empty',copy(artFilter===3&&!saved.size?'Use the bookmark beside a work to save it here.':'No matches. Try another description or reference.')+action('reset','Show all works'));
+ // Filtering and saving rebuild the grid. Only unveil a work once.
+ if(reveals)for(const card of catalogue.querySelectorAll('.artcard')){
+  if(!seenWorks.has(card.firstElementChild.dataset.at))reveals.observe(card);
+ }
  $('#savedBar').innerHTML=saved.size?inquire([...saved].map(i=>art[i][0]).join(', '),'Enquire about saved works ('+saved.size+')','solid')+note('Your selection lasts until you leave this page.'):''
 }
 function workDetail(i){
@@ -189,10 +212,37 @@ function wireHero(){
  for(const menu of [bar,dock]){
   menu.querySelector('.menuToggle').insertAdjacentHTML('beforebegin','<a class="langLink" hreflang="sl" href="/international/">SL</a>');
  }
- const scrolled=()=>{
-  const past=stage.getBoundingClientRect().bottom<60;dock.classList.toggle('on',past);dock.inert=!past;
-  dock.style.setProperty('--reading',Math.min(1,Math.max(0,scrollY/(document.documentElement.scrollHeight-innerHeight))));
- };window.addEventListener('scroll',scrolled,{passive:true});window.addEventListener('resize',scrolled);scrolled();
+ const entrance=stage.querySelector('.welcome')||stage;
+ const frame=$('#enlarge .visual');
+ const clamp=value=>Math.min(1,Math.max(0,value));
+ let pending=false;
+ function renderScroll(){
+  pending=false;
+  const {top,bottom,height}=entrance.getBoundingClientRect();
+  const past=bottom<=69;
+  const length=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  if(motion.matches){
+   // The frame is shorter on phones. Finish opening it as the work comes into view.
+   const opening=clamp((innerHeight-bottom)/Math.min(frame.offsetHeight,innerHeight*.78));
+   entrance.style.setProperty('--travel',clamp(-top/height));
+   frame.style.setProperty('--veil',1-opening*opening);
+  }
+  if(dock.classList.contains('on')!==past){
+   dock.classList.toggle('on',past);
+   dock.inert=!past;
+  }
+  dock.style.setProperty('--reading',clamp(scrollY/length));
+ }
+ function scheduleScroll(){
+  if(!pending){pending=true;requestAnimationFrame(renderScroll)}
+ }
+ addEventListener('scroll',scheduleScroll,{passive:true});
+ addEventListener('resize',scheduleScroll);
+ motion.addEventListener('change',()=>{
+  all('.revealed').forEach(el=>el.classList.remove('revealed'));
+  scheduleScroll();
+ });
+ renderScroll();
  if(key==='maxis')$('.tour .visual').insertAdjacentHTML('afterend',action('heroZoom','','heroZoom','zoom','aria-label="Open full-size photo"'));
  if(key==='gallery')$('.wall .actions').insertAdjacentHTML('afterbegin',action('featured','View work','solid'));
 }
@@ -203,14 +253,15 @@ function heroLink(url,t,c){
  return local(id==='gallery/'?'collection':id==='contact/'?'visit':id,t,c)
 }
 function bootstrap(){
- build(key);const sections=pages[key]();if(!$('#content').children.length)$('#content').innerHTML=sections;if(!$('footer').children.length)$('footer').innerHTML=bottom();$('#close').innerHTML=ico('close');
+ const welcome=stage.querySelector('.welcome');
+ build(key);
+ const featured=stage.querySelector('.gallery-floor');
+ featured.id='featured';
+ if(welcome)featured.before(welcome);
+ const sections=pages[key]();if(!$('#content').children.length)$('#content').innerHTML=sections;if(!$('footer').children.length)$('footer').innerHTML=bottom();$('#close').innerHTML=ico('close');
  wireHero();
+ watchReveals();
  $('#search').oninput=showCollection;showCollection();
- const motion=window.matchMedia('(prefers-reduced-motion:no-preference)');
- if(motion.matches&&'IntersectionObserver' in window){
-  let io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('revealed');io.unobserve(e.target)}}),{rootMargin:'0px 0px -3% 0px'});
-  all('#content .intro,.roomCard,.strip .shot,.storyPictures,.edgePic,.projectBio,.partner .partGrid section,.raceZone .race,.stayInfo>img,.arch,.bio>img').forEach(n=>{n.classList.add('reveal');io.observe(n)})
- }
  if(location.hash){let dest=document.getElementById(location.hash.slice(1));if(dest)requestAnimationFrame(()=>dest.scrollIntoView({behavior:'instant'}))}
 }
 const filterFns={medium:i=>{artFilter=i;showCollection()}};
